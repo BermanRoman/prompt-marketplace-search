@@ -3,7 +3,7 @@
 // Install/upgrade ONLY via: python3 tools/install_snippet.py  (see tools/README.md).
 // Never patch localStorage.ozx by hand: edit this file, bump VERSION, reinstall.
 (() => {
-  const VERSION = '2026-11-28.6';
+  const VERSION = '2026-11-28.8';
   const API = '/api/entrypoint-api.bx/page/json/v2?url=';
   const S3 = 'https://ir.ozone.ru/s3/';
   const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -130,6 +130,7 @@
     const asp = pick(W, 'webAspects');
     const aspects = (asp?.aspects || []).map(a => ({
       name: a.aspectName, total: num(a.aspectModalInfo?.realNumberOfVariants) || (a.variants || []).length,
+      allSkus: (a.variants || []).map(v => String(v.sku)),
       variants: (a.variants || []).slice(0, variants).map(v => ({ sku: String(v.sku), text: v.data?.searchableText, price: num(texts(v).find(t => /₽/.test(t))), active: !!v.active })),
     }));
     const ds = Object.keys(W).filter(k => k.startsWith('webDescription-')).map(k => JSON.parse(W[k])); // page 1 and page 2 may both have one
@@ -141,7 +142,7 @@
       cardPrice: num(price.cardPrice), price: num(price.price), originalPrice: num(price.originalPrice), available: price.isAvailable,
       rating: score.totalScore ?? null, reviews: score.reviewsCount ?? null,
       seller, chars, aspects,
-      variantSkus: aspects.flatMap(a => a.variants.map(v => v.sku)),
+      variantSkus: [...new Set(aspects.flatMap(a => a.allSkus))], // all variants, not only the shown ones: brand stores link whole lineups
       images: imgPaths(pick(W, 'webGallery')?.images), descImages, descLen: descText.length,
       description: desc ? cut(descText, desc) : undefined,
       medClaims: [...new Set(((title + ' ' + Object.values(chars).join(' ') + ' ' + descText).match(new RegExp(MED.source, 'gi')) || []).map(s => s.toLowerCase()))],
@@ -149,7 +150,7 @@
   }
 
   // Reviews sample. Splits SKUs into: this SKU, variants of this card (colors/sizes), foreign products (merged card).
-  async function reviews(sku, { pages = 2, sort = 'published_at_desc', neg = 8, len = 300, variants = [] } = {}) {
+  async function reviews(sku, { pages = 2, sort = 'usefulness_desc', neg = 8, len = 300, variants = [], selfOnly = false } = {}) {
     const self = String(sku), vset = new Set(variants.map(String));
     let url = '/product/' + sku + '/reviews/?sort=' + sort, total = null, score = null;
     const products = {}, byId = new Map();
@@ -176,10 +177,12 @@
       } catch (e) { /* skip malformed review */ }
     }
     const n = rs.length || 1, share = k => +(rs.filter(r => r.kind === k).length / n).toFixed(2);
-    const dist = {}; for (const r of rs) dist[r.score] = (dist[r.score] || 0) + 1;
+    const base = selfOnly ? rs.filter(r => r.kind === 'self') : rs; // selfOnly: stats only from reviews of this very SKU
+    const dist = {}; for (const r of base) dist[r.score] = (dist[r.score] || 0) + 1;
     return { total, score, sampled: rs.length, self: share('self'), variant: share('variant'), foreign: share('foreign'),
       foreignExamples: [...new Set(rs.filter(r => r.kind === 'foreign').map(r => r.variant))].slice(0, 5),
-      dist, withMedia: rs.filter(r => r.media).length, negative: rs.filter(r => r.score != null && r.score <= 3).slice(0, neg), recent: rs.slice(0, 5) };
+      selfCount: rs.filter(r => r.kind === 'self').length,
+      dist, withMedia: base.filter(r => r.media).length, negative: base.filter(r => r.score != null && r.score <= 3).slice(0, neg), recent: base.slice(0, 5) };
   }
 
   // Batch check in the background (javascript_tool cuts calls at 45 s): ozx.check([...]); then ozx.status(), ozx.table().

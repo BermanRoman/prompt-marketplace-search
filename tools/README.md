@@ -1,6 +1,6 @@
 # Инструменты извлечения данных
 
-Проверено 28.11.2026 (массажёр для рук), затем исправлено по код-ревью и аудиту оптимизации. Текущая версия `ozon.js` — 2026-11-28.6.
+Проверено 28.11.2026 (массажёр для рук), затем исправлено по код-ревью и аудиту оптимизации. Текущая версия `ozon.js` — 2026-11-28.8.
 
 ## Ozon: `ozon.js`
 
@@ -24,7 +24,7 @@ Ozon собирает страницы из JSON внутреннего API `/ap
 | `ozx.searchMany(queries, {pages, nameRe, exclude, minPrice})` | объединённая выдача нескольких запросов без повторов, с фильтром по названию; запрос можно передать как `['текст', порций]` |
 | `ozx.tilesTxt(tiles)` | строки `tiles.txt` для `contact_sheet.py` |
 | `ozx.product(sku, {desc:0})` | цены с картой и без, старая цена, продавец `{name, rating, orders, legal, location, abroad}`, характеристики, варианты и `variantSkus`, `images` и `descImages` (пути после `s3/`), `descLen`, `medClaims`; текст описания — только при `desc: N` |
-| `ozx.reviews(sku, {pages, sort, variants})` | выборка отзывов (до 30 на страницу, без повторов): доли `self` / `variant` / `foreign`, распределение оценок, отзывы с фото, негатив. `sort: 'score_asc'` — сначала плохие |
+| `ozx.reviews(sku, {pages, sort, variants, selfOnly})` | выборка отзывов (до 30 на страницу, без повторов): доли `self` / `variant` / `foreign`, `selfCount`, распределение оценок, отзывы с фото, негатив. `sort`: `usefulness_desc` (по умолчанию), `score_asc` (сначала плохие), `score_desc`. `selfOnly: true` — статистика только по отзывам о самом SKU (нужно для магазинов брендов с общим котлом отзывов) |
 | `ozx.check(skus)` → `ozx.status()` → `ozx.table()` | батч-проверка в фоне (обходит обрыв `javascript_tool` через 45 с) и таблица TSV по одной строке на SKU с флагами |
 | `ozx.imagesTxt(skus, {only:'d'})` | строки `images.txt` для `fetch_images.py` из результатов `check`. Если картинок описания нет, берётся галерея |
 
